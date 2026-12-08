@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       session_minutes:
-        description: "How long to keep the website online (15–270 minutes)"
+        description: "How long to keep the website online"
         required: true
         default: "240"
         type: choice
@@ -34,10 +34,11 @@ jobs:
 
       - name: Start web server
         run: |
+          set -euo pipefail
           python3 -m http.server 8080 --bind 0.0.0.0 > server.log 2>&1 &
           echo $! > server.pid
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8080/ > /dev/null; then
+            if curl --fail --silent http://127.0.0.1:8080/ >/dev/null; then
               echo "Website is responding on port 8080."
               exit 0
             fi
@@ -50,13 +51,15 @@ jobs:
       - name: Install tunnel client requirements
         run: |
           sudo apt-get update
-          sudo apt-get install -y openssh-client jq
+          sudo apt-get install -y openssh-client jq curl
 
-      - name: Open free tunnl.gg tunnel
-        id: tunnel
+      - name: Start free tunnl.gg SSH tunnel
+        id: public_tunnel
         run: |
-          mkdir -p ~/.ssh
+          set -euo pipefail
+          mkdir -p logs ~/.ssh
           chmod 700 ~/.ssh
+          echo "Starting tunnl.gg anonymous HTTPS tunnel (no account or token)."
           ssh -n -T \
             -o StrictHostKeyChecking=accept-new \
             -o ExitOnForwardFailure=yes \
@@ -64,59 +67,83 @@ jobs:
             -o ServerAliveCountMax=3 \
             -o ConnectTimeout=20 \
             -R 80:localhost:8080 \
-            proxy.tunnl.gg output=json > tunnel.log 2>&1 &
-          echo $! > tunnel.pid
+            proxy.tunnl.gg output=json > logs/tunnl-gg.jsonl 2>&1 &
+          pid=$!
+          echo "$pid" > tunnel.pid
+          echo "$pid" > tunnl-gg.pid
 
+          url=""
+          healthy=0
           for attempt in $(seq 1 65); do
-            if ! kill -0 "$(cat tunnel.pid)" 2>/dev/null; then
-              cat tunnel.log
-              echo "tunnl.gg SSH process exited before a tunnel URL was received." >&2
+            if ! kill -0 "$pid" 2>/dev/null; then
+              echo "::warning::tunnl.gg SSH process exited before becoming healthy."
+              cat logs/tunnl-gg.jsonl || true
               exit 1
             fi
-
-            # Ignore SSH host-key warning lines; jq must receive only JSON.
-            URL="$(grep -E '^\\{.*"event"[[:space:]]*:[[:space:]]*"tunnel"' tunnel.log | jq -r '.url // empty' 2>/dev/null | tail -n 1)"
-            if [ -n "$URL" ]; then
-              echo "url=$URL" >> "$GITHUB_OUTPUT"
-              echo "Search Engine Pro is available at: $URL"
-              exit 0
+            if grep -q '"event":"tunnel"' logs/tunnl-gg.jsonl 2>/dev/null; then
+              url="$(grep '"event":"tunnel"' logs/tunnl-gg.jsonl | head -n 1 | jq -r '.url // empty' || true)"
+            fi
+            # This project is a static website; /api/health is not implemented.
+            if [ -n "$url" ] && curl --fail --silent --show-error --max-time 10 "$url/" >/dev/null 2>&1; then
+              healthy=1
+              break
             fi
             sleep 2
           done
 
-          cat tunnel.log
-          echo "No tunnel URL received from tunnl.gg within 130 seconds." >&2
-          exit 1
+          if [ "$healthy" -ne 1 ]; then
+            echo "::error::tunnl.gg did not provide a healthy public website within 2 minutes 10 seconds."
+            cat logs/tunnl-gg.jsonl || true
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            exit 1
+          fi
 
-      - name: Verify public website
-        env:
-          TUNNEL_URL: ${{ steps.tunnel.outputs.url }}
-        run: |
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error "$TUNNEL_URL/" -o /dev/null; then
-              echo "Public tunnel health check passed."
-              exit 0
-            fi
-            sleep 4
-          done
-          echo "The tunnel URL was assigned, but its public health check failed." >&2
-          exit 1
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "$url" > tunnl-gg-url.txt
+          echo "$url" > public-url.txt
+          echo "tunnl-gg" > tunnel-mode.txt
+          echo "::notice title=Search Engine Pro public URL::$url"
+          echo "Search Engine Pro is publicly reachable at $url"
 
-      - name: Keep website online
+      - name: Keep Search Engine Pro and tunnl.gg tunnel online
         env:
           SESSION_MINUTES: ${{ inputs.session_minutes }}
-          TUNNEL_URL: ${{ steps.tunnel.outputs.url }}
         run: |
-          echo "Live website: $TUNNEL_URL"
+          set -euo pipefail
+          echo "PUBLIC URL: $(cat public-url.txt)"
           echo "Session duration: $SESSION_MINUTES minutes"
-          echo "Stop the workflow from GitHub Actions to end the session early."
-          sleep "$((SESSION_MINUTES * 60))"
+          for minute in $(seq 1 "$SESSION_MINUTES"); do
+            sleep 60
+            if ! curl --fail --silent --max-time 10 http://127.0.0.1:8080/ >/dev/null; then
+              echo "::error::Website origin health check failed."
+              tail -n 100 server.log || true
+              exit 1
+            fi
+            if ! kill -0 "$(cat tunnel.pid)" 2>/dev/null; then
+              echo "::error::tunnl.gg SSH tunnel process stopped."
+              tail -n 100 logs/tunnl-gg.jsonl || true
+              exit 1
+            fi
+            if [ "$((minute % 5))" -eq 0 ]; then
+              if curl --fail --silent --max-time 10 "$(cat public-url.txt)/" >/dev/null; then
+                echo "Heartbeat: minute $minute / $SESSION_MINUTES — public URL healthy."
+              else
+                echo "::warning::Public tunnel health check failed; checking again next heartbeat."
+              fi
+            fi
+          done
 
       - name: Stop web server and tunnel
         if: always()
         run: |
-          if [ -f tunnel.pid ]; then kill "$(cat tunnel.pid)" 2>/dev/null || true; fi
-          if [ -f server.pid ]; then kill "$(cat server.pid)" 2>/dev/null || true; fi
+          if [ -f tunnel.pid ]; then
+            kill "$(cat tunnel.pid)" 2>/dev/null || true
+            wait "$(cat tunnel.pid)" 2>/dev/null || true
+          fi
+          if [ -f server.pid ]; then
+            kill "$(cat server.pid)" 2>/dev/null || true
+          fi
 
       - name: Upload tunnel and server logs
         if: always()
@@ -124,7 +151,8 @@ jobs:
         with:
           name: search-engine-pro-live-logs
           path: |
-            tunnel.log
+            logs/tunnl-gg.jsonl
             server.log
+            public-url.txt
           if-no-files-found: ignore
           retention-days: 3
