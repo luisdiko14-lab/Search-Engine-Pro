@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#050505" />
+  <meta name="description" content="Search Engine Pro — Search beyond limits." />
+  <title>Search Engine Pro — Search beyond limits</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div><div class="grid-overlay"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Search Engine Pro home"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="17" cy="17" r="10.5"/><path d="m25 25 8 8"/><path d="M12 17h10M17 12v10"/></svg></span><span>SEARCH<span class="brand-light">ENGINE</span><b>PRO</b></span></a>
+    <nav class="floating-nav" aria-label="Main navigation">
+      <button class="nav-item active" data-view="all"><span class="nav-dot"></span> Discover</button>
+      <button class="nav-item" data-view="images">Images</button>
+      <button class="nav-item" data-view="videos">Videos</button>
+      <button class="nav-item" data-view="news">News</button>
+    </nav>
+    <div class="top-actions"><button class="icon-button" id="themeToggle" aria-label="Toggle appearance" title="Toggle appearance"><svg viewBox="0 0 24 24"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42m0-12.72-1.42 1.42m-9.88 9.88-1.42 1.42"/><circle cx="12" cy="12" r="4"/></svg></button><button class="avatar" aria-label="Account">G</button></div>
+  </header>
+  <main>
+    <section class="hero" id="hero">
+      <div class="eyebrow"><span class="pulse"></span> THE WEB, REIMAGINED</div>
+      <h1>Find your <span class="gradient-text">next thing.</span></h1>
+      <p class="hero-copy">A clearer window into everything.<br class="desktop-break"/> Search without the noise.</p>
+      <div class="search-shell" id="searchShell">
+        <span class="search-symbol"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></span>
+        <input id="searchInput" type="search" autocomplete="off" placeholder="Search anything..." aria-label="Search the web" />
+        <kbd class="shortcut">⌘ K</kbd>
+        <button class="search-submit" id="searchButton" aria-label="Search"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+        <div class="suggestions" id="suggestions" hidden></div>
+      </div>
+      <div class="search-hint"><span>Press <kbd>Enter</kbd> to search</span><span class="hint-divider"></span><span>Explore what's out there</span></div>
+      <div class="quick-categories" aria-label="Search categories">
+        <button class="category-chip selected" data-view="all"><span>⌕</span> All</button>
+        <button class="category-chip" data-view="images"><span>▧</span> Images</button>
+        <button class="category-chip" data-view="videos"><span>▷</span> Videos</button>
+        <button class="category-chip" data-view="news"><span>◷</span> News</button>
+        <button class="category-chip" data-view="maps"><span>⌖</span> Maps</button>
+      </div>
+    </section>
+    <section class="below-fold" id="discover">
+      <div class="section-heading"><div><div class="section-kicker">FRESH FROM THE WEB</div><h2>Explore what's trending<span class="accent-dot">.</span></h2></div><button class="subtle-link" id="refreshTrending">Refresh <span>↗</span></button></div>
+      <div class="trend-grid" id="trendGrid">
+        <button class="trend-card trend-feature" data-query="The future of electric aviation"><span class="trend-number">01 / TRENDING</span><span class="trend-icon">✳</span><strong>The future of<br/>electric aviation</strong><span class="trend-arrow">↗</span></button>
+        <button class="trend-card" data-query="AI creative tools"><span class="trend-number">02 / TECH</span><span class="trend-icon">⌘</span><strong>AI creative<br/>tools</strong><span class="trend-arrow">↗</span></button>
+        <button class="trend-card" data-query="Architecture of tomorrow"><span class="trend-number">03 / DESIGN</span><span class="trend-icon">▱</span><strong>Architecture<br/>of tomorrow</strong><span class="trend-arrow">↗</span></button>
+        <button class="trend-card" data-query="Ocean discoveries"><span class="trend-number">04 / SCIENCE</span><span class="trend-icon">◉</span><strong>Ocean<br/>discoveries</strong><span class="trend-arrow">↗</span></button>
+      </div>
+      <div class="bottom-note"><span class="mini-mark">S</span><span>Curiosity looks good on you.</span><span class="note-line"></span><span class="note-status"><i></i> Ready when you are</span></div>
+    </section>
+    <section class="results-section" id="resultsSection" hidden>
+      <div class="results-topline"><div><div class="section-kicker" id="resultsKicker">SEARCH RESULTS</div><h2 id="resultsTitle">Results for <span></span></h2><p id="resultsMeta">A preview of your search</p></div><button class="back-home" id="backHome">← Back to discover</button></div>
+      <div class="results-tabs" id="resultsTabs"><button class="active" data-view="all">All</button><button data-view="images">Images</button><button data-view="videos">Videos</button><button data-view="news">News</button></div>
+      <div class="results-layout"><div class="result-list" id="resultList"></div><aside class="side-card"><div class="side-card-label">SEARCH SMARTER</div><div class="side-orb">✳</div><h3>Curiosity has no limits.</h3><p>Try a more specific phrase, explore a new category, or follow a related topic.</p><div class="side-divider"></div><span class="side-foot">SEARCH ENGINE PRO <b>•</b> PREVIEW</span></aside></div>
+    </section>
+  </main>
+  <footer><span>© 2026 Search Engine Pro</span><span>SEARCH BEYOND LIMITS <b>✳</b></span><a href="https://github.com/luisdiko14-lab/Search-Engine-Pro" target="_blank" rel="noreferrer">Built for the curious ↗</a></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
