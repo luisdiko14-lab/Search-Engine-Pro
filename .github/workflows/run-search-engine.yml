@@ -74,7 +74,8 @@ jobs:
               exit 1
             fi
 
-            URL="$(jq -r 'select(.event == "tunnel") | .url // empty' tunnel.log 2>/dev/null | tail -n 1)"
+            # Ignore SSH host-key warning lines; jq must receive only JSON.
+            URL="$(grep -E '^\\{.*"event"[[:space:]]*:[[:space:]]*"tunnel"' tunnel.log | jq -r '.url // empty' 2>/dev/null | tail -n 1)"
             if [ -n "$URL" ]; then
               echo "url=$URL" >> "$GITHUB_OUTPUT"
               echo "Search Engine Pro is available at: $URL"
