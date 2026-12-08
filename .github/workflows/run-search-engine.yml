@@ -1,0 +1,129 @@
+name: Run Search Engine Pro
+
+on:
+  workflow_dispatch:
+    inputs:
+      session_minutes:
+        description: "How long to keep the website online (15–270 minutes)"
+        required: true
+        default: "240"
+        type: choice
+        options:
+          - "30"
+          - "60"
+          - "120"
+          - "180"
+          - "240"
+          - "270"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: search-engine-pro-live
+  cancel-in-progress: true
+
+jobs:
+  run-website:
+    name: Start website and tunnl.gg
+    runs-on: ubuntu-latest
+    timeout-minutes: 280
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Start web server
+        run: |
+          python3 -m http.server 8080 --bind 0.0.0.0 > server.log 2>&1 &
+          echo $! > server.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8080/ > /dev/null; then
+              echo "Website is responding on port 8080."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat server.log
+          echo "Website did not start." >&2
+          exit 1
+
+      - name: Install tunnel client requirements
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-client jq
+
+      - name: Open free tunnl.gg tunnel
+        id: tunnel
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          ssh -n -T \
+            -o StrictHostKeyChecking=accept-new \
+            -o ExitOnForwardFailure=yes \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=3 \
+            -o ConnectTimeout=20 \
+            -R 80:localhost:8080 \
+            proxy.tunnl.gg output=json > tunnel.log 2>&1 &
+          echo $! > tunnel.pid
+
+          for attempt in $(seq 1 65); do
+            if ! kill -0 "$(cat tunnel.pid)" 2>/dev/null; then
+              cat tunnel.log
+              echo "tunnl.gg SSH process exited before a tunnel URL was received." >&2
+              exit 1
+            fi
+
+            URL="$(jq -r 'select(.event == "tunnel") | .url // empty' tunnel.log 2>/dev/null | tail -n 1)"
+            if [ -n "$URL" ]; then
+              echo "url=$URL" >> "$GITHUB_OUTPUT"
+              echo "Search Engine Pro is available at: $URL"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat tunnel.log
+          echo "No tunnel URL received from tunnl.gg within 130 seconds." >&2
+          exit 1
+
+      - name: Verify public website
+        env:
+          TUNNEL_URL: ${{ steps.tunnel.outputs.url }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error "$TUNNEL_URL/" -o /dev/null; then
+              echo "Public tunnel health check passed."
+              exit 0
+            fi
+            sleep 4
+          done
+          echo "The tunnel URL was assigned, but its public health check failed." >&2
+          exit 1
+
+      - name: Keep website online
+        env:
+          SESSION_MINUTES: ${{ inputs.session_minutes }}
+          TUNNEL_URL: ${{ steps.tunnel.outputs.url }}
+        run: |
+          echo "Live website: $TUNNEL_URL"
+          echo "Session duration: $SESSION_MINUTES minutes"
+          echo "Stop the workflow from GitHub Actions to end the session early."
+          sleep "$((SESSION_MINUTES * 60))"
+
+      - name: Stop web server and tunnel
+        if: always()
+        run: |
+          if [ -f tunnel.pid ]; then kill "$(cat tunnel.pid)" 2>/dev/null || true; fi
+          if [ -f server.pid ]; then kill "$(cat server.pid)" 2>/dev/null || true; fi
+
+      - name: Upload tunnel and server logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: search-engine-pro-live-logs
+          path: |
+            tunnel.log
+            server.log
+          if-no-files-found: ignore
+          retention-days: 3
