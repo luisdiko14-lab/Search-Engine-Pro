@@ -2,24 +2,32 @@
 
 **Search beyond limits.**
 
-A responsive search-engine frontend concept with a cyberpunk-neon visual identity, pure black-and-white palette, oversized floating search field, glass navigation and Bing-inspired result cards.
+A real server-backed search application. The browser calls a Node.js API and displays results returned by live providers — no fabricated result cards.
 
-## Included UI
-- Responsive desktop, tablet and mobile homepage
-- Animated ambient background and subtle grid
-- Custom wordmark and SVG favicon
-- Floating glass navigation and category shortcuts
-- Large search field with Ctrl/Cmd + K shortcut
-- Search suggestions and Enter-to-search
-- Trending topic cards
-- Result preview layouts for web, images, videos, news and maps
-- Dark/light theme toggle and reduced-motion support
+## Backend
+- Node.js 20+ API: `/api/health`, `/api/search`, `/api/suggest`
+- DuckDuckGo live web search fallback requiring no API key
+- Optional Brave Search API for structured web, image, video and news results
+- OpenStreetMap / Nominatim place search
+- Live autocomplete, short-lived caching, upstream timeouts and per-IP rate limiting
+- Optional Neon PostgreSQL search-history persistence
 
 ## Run locally
 ```bash
-python -m http.server 8080
+npm install
+cp .env.example .env
+npm start
 ```
-Then open http://localhost:8080.
+Open http://localhost:8080.
 
-## Important scope note
-The current result cards are **design-preview content**, not live web results. A real search service still needs a backend search provider and/or crawler/index. Neon PostgreSQL can store accounts, search history, crawler metadata and indexed documents. Keep database credentials and provider API keys on the server, never in browser JavaScript.
+## Enhanced search and database
+Set `BRAVE_SEARCH_API_KEY` to enable Brave's structured web, image, video and news search. Without it, web/news use DuckDuckGo and maps use OpenStreetMap; image/video coverage may be less rich.
+Set `DATABASE_URL` to a Neon PostgreSQL connection string to persist search history. The server creates its table and index automatically. Both settings are optional. Never put secrets in browser JavaScript or commit a real `.env` file.
+
+## API
+- `GET /api/health`
+- `GET /api/search?q=your+query&type=all|images|videos|news|maps`
+- `GET /api/suggest?q=your+query`
+
+## Live session
+Run the **Run Search Engine Pro** GitHub Actions workflow. It starts the Node backend and publishes it through tunnl.gg. The public URL is temporary and exists only while the runner is active.
