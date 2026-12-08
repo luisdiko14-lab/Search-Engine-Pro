@@ -40,6 +40,9 @@ jobs:
       - name: Install backend dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Validate backend JavaScript
+        run: npm run check
+
       - name: Start Search Engine Pro backend
         env:
           BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
