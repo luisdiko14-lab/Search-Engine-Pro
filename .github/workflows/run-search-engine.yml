@@ -32,20 +32,35 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Start web server
+      - name: Set up Node.js backend
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install backend dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Start Search Engine Pro backend
+        env:
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PORT: 8080
+          HOST: 0.0.0.0
         run: |
           set -euo pipefail
-          python3 -m http.server 8080 --bind 0.0.0.0 > server.log 2>&1 &
+          npm start > server.log 2>&1 &
           echo $! > server.pid
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8080/ >/dev/null; then
-              echo "Website is responding on port 8080."
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent http://127.0.0.1:8080/api/health >/dev/null; then
+              echo "Search Engine Pro backend and API are responding."
+              curl --fail --silent http://127.0.0.1:8080/api/health
               exit 0
             fi
             sleep 1
           done
           cat server.log
-          echo "Website did not start." >&2
+          echo "Search Engine Pro backend did not start." >&2
           exit 1
 
       - name: Install tunnel client requirements
